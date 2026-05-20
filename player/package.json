@@ -1,0 +1,57 @@
+{
+  "name": "cinematic-music-player",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cinematic dark glassmorphism desktop music player",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@types/yt-search": "^2.10.3",
+    "@vitejs/plugin-react": "^4.2.0",
+    "autoprefixer": "^10.4.16",
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1",
+    "postcss": "^8.4.32",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.2.2",
+    "vite": "^5.0.8",
+    "vite-plugin-electron": "^0.28.0",
+    "vite-plugin-electron-renderer": "^0.14.5"
+  },
+  "dependencies": {
+    "@distube/ytdl-core": "^4.16.12",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "framer-motion": "^11.0.0",
+    "lucide-react": "^0.344.0",
+    "play-dl": "^1.9.7",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "youtube-dl-exec": "^3.1.7",
+    "yt-search": "^2.13.1",
+    "zustand": "^4.5.0"
+  },
+  "build": {
+    "appId": "com.cinematic.musicplayer",
+    "productName": "Cinematic Music Player",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ]
+  }
+}
