@@ -99,8 +99,6 @@ function createWindow() {
 
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL)
-    // Only open DevTools in dev mode — suppress security noise by not using 'detach'
-    win.webContents.openDevTools({ mode: 'right' })
   } else {
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }

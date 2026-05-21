@@ -398,24 +398,7 @@ export function PlayerControls({ analyserRef, onSeek, colors = [] }: PlayerContr
             >
               <ListMusic className="w-4 h-4" />
             </IconButton>
-            <IconButton
-              onClick={() => {
-                toggleMiniPlayer()
-              }}
-              active={isMiniPlayer}
-              size="sm"
-              title="Mini Player"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </IconButton>
-            <IconButton
-              onClick={() => toggleNowPlayingWidget()}
-              active={isNowPlayingWidget}
-              size="sm"
-              title="Desktop Widget"
-            >
-              <AppWindow className="w-4 h-4" />
-            </IconButton>
+
           </div>
 
         </div>

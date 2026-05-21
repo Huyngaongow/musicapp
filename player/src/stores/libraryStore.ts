@@ -143,32 +143,9 @@ export const useLibraryStore = create<LibraryState>()(
     {
       name: 'library-storage',
       partialize: (state) => ({
-        songs: state.songs.map(s => ({
-          ...s,
-          src: s.src,
-          isFavorite: s.isFavorite,
-        })),
+        songs: state.songs,
         playlists: state.playlists,
       }),
-      merge: (persistedState: any, currentState) => {
-        const pSongs = persistedState.songs || []
-        const mergedSongs = [...currentState.songs]
-        
-        pSongs.forEach((ps: any) => {
-          const existingIdx = mergedSongs.findIndex(s => s.id === ps.id)
-          if (existingIdx >= 0) {
-            mergedSongs[existingIdx].isFavorite = ps.isFavorite
-          } else {
-            mergedSongs.push(ps)
-          }
-        })
-
-        return {
-          ...currentState,
-          ...persistedState,
-          songs: mergedSongs,
-        }
-      },
     }
   )
 )
