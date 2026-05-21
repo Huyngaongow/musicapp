@@ -2,6 +2,17 @@ import { useState, useEffect, useRef } from 'react'
 import { parseLrc, getCurrentLyricIndex, type LrcLine } from '../utils/lrcParser'
 import { usePlayerStore } from '../stores/playerStore'
 
+const cleanString = (str: string) => {
+  if (!str) return ''
+  return str
+    .replace(/\(.*?\)/g, '')
+    .replace(/\[.*?\]/g, '')
+    .replace(/ft\..*/i, '')
+    .replace(/feat\..*/i, '')
+    .replace(/\|.*/, '')
+    .trim()
+}
+
 export function useLyrics() {
   const { currentSong, progress } = usePlayerStore()
   const [lyrics, setLyrics] = useState<LrcLine[]>([])
@@ -23,32 +34,52 @@ export function useLyrics() {
       return
     }
 
-    // Check for online lyrics
-    if (currentSong.isOnline) {
-      fetch(`http://localhost:3001/api/lyrics?track=${encodeURIComponent(currentSong.title)}&artist=${encodeURIComponent(currentSong.artist)}`)
-        .then(res => res.json())
-        .then(data => {
-          if (data) {
-            setLyrics(parseLrc(data))
-          } else {
-            setLyrics([])
+    const fetchFromLRCLib = async () => {
+      try {
+        const cleanTitle = cleanString(currentSong.title)
+        const cleanArtist = cleanString(currentSong.artist)
+
+        const getRes = await fetch(`https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`)
+        if (getRes.ok) {
+          const data = await getRes.json()
+          if (data && data.syncedLyrics) {
+            setLyrics(parseLrc(data.syncedLyrics))
+            return
           }
-        })
-        .catch(() => setLyrics([]))
-      return
+        }
+        
+        // Fallback to search if exact match fails
+        const query = `${cleanTitle} ${cleanArtist}`.trim()
+        const searchRes = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`)
+        if (searchRes.ok) {
+          const dataList = await searchRes.json()
+          if (Array.isArray(dataList)) {
+            const match = dataList.find(d => d.syncedLyrics)
+            if (match) {
+              setLyrics(parseLrc(match.syncedLyrics))
+              return
+            }
+          }
+        }
+        
+        setLyrics([])
+      } catch (e) {
+        setLyrics([])
+      }
     }
 
-    // Try to load from file system via IPC
-    if (currentSong.src && window.electronAPI) {
+    // Try to load from file system via IPC if local file
+    if (currentSong.src && window.electronAPI && !currentSong.isOnline) {
       window.electronAPI.readLrcFile(currentSong.src).then(content => {
         if (content) {
           setLyrics(parseLrc(content))
         } else {
-          setLyrics([])
+          fetchFromLRCLib()
         }
-      }).catch(() => setLyrics([]))
+      }).catch(() => fetchFromLRCLib())
     } else {
-      setLyrics([])
+      // If it's an online song, fetch from LRCLIB directly
+      fetchFromLRCLib()
     }
   }, [currentSong?.id])
 

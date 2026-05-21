@@ -247,7 +247,28 @@ server.get('/api/search', async (req: any, res: any) => {
     const ytSearch = ytSearchModule.default || ytSearchModule
     
     const r = await ytSearch(q)
-    const videos = r.videos.slice(0, 8).map((v: any) => ({
+    
+    // Score and filter videos
+    const scoredVideos = r.videos.map((v: any) => {
+      let score = 0
+      const title = v.title.toLowerCase()
+      const author = v.author.name.toLowerCase()
+      
+      // Positive keywords (music)
+      if (/(official music video|official audio|official video|mv|lyrics|lyric|cover|audio)/i.test(title)) score += 10
+      if (/(vevo|- topic)/i.test(author)) score += 15
+      
+      // Negative keywords (not music)
+      if (/(review|reaction|vlog|podcast|hướng dẫn|tutorial|gameplay|live stream|karaoke)/i.test(title)) score -= 20
+
+      return { video: v, score }
+    })
+
+    // Sort by score descending and take top 8
+    scoredVideos.sort((a: any, b: any) => b.score - a.score)
+    const topVideos = scoredVideos.slice(0, 8).map((sv: any) => sv.video)
+
+    const videos = topVideos.map((v: any) => ({
       id: `yt_${v.videoId}`,
       title: v.title,
       artist: v.author.name,

@@ -41,6 +41,7 @@
     "react-dom": "^18.2.0",
     "youtube-dl-exec": "^3.1.7",
     "yt-search": "^2.13.1",
+    "ytmusic-api": "^5.3.1",
     "zustand": "^4.5.0"
   },
   "build": {
