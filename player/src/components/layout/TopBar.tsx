@@ -5,20 +5,20 @@ import { useUIStore } from '../../stores/uiStore'
 import React from 'react'
 
 export function TopBar() {
-  const { theme, toggleTheme, toggleSidebar } = useUIStore()
+  const { theme, toggleTheme, toggleSidebar, toggleWidgetMode } = useUIStore()
 
   const handleMinimize = () => window.electronAPI?.minimize()
   const handleMaximize = () => window.electronAPI?.maximize()
-  const handleClose = () => window.electronAPI?.close()
+  const handleClose = () => toggleWidgetMode()
 
   return (
     <div
       className="flex items-center gap-3 px-4 py-2.5 flex-shrink-0"
       style={{
-        zIndex: 50,
+        zIndex: 9999,
         WebkitAppRegion: 'drag',
-        borderBottom: '1px solid rgba(255,255,255,0.05)',
-        background: 'rgba(4,8,20,0.5)',
+        borderBottom: '1px solid var(--bar-border)',
+        background: 'var(--bg-sidebar)',
         backdropFilter: 'blur(24px)',
         WebkitBackdropFilter: 'blur(24px)',
       } as React.CSSProperties}
@@ -31,7 +31,7 @@ export function TopBar() {
         className="flex-shrink-0"
         style={{
           WebkitAppRegion: 'no-drag',
-          color: 'rgba(255,255,255,0.35)',
+          color: 'var(--icon-color)',
           background: 'none',
           border: 'none',
           cursor: 'pointer',
@@ -51,10 +51,10 @@ export function TopBar() {
         {[ChevronLeft, ChevronRight].map((Icon, i) => (
           <motion.button
             key={i}
-            whileHover={{ scale: 1.12, backgroundColor: 'rgba(255,255,255,0.07)' }}
+            whileHover={{ scale: 1.12, backgroundColor: 'var(--bar-border)' }}
             whileTap={{ scale: 0.88 }}
             className="flex items-center justify-center rounded-full"
-            style={{ width: 28, height: 28, color: 'rgba(255,255,255,0.3)', background: 'none', border: 'none', cursor: 'pointer' }}
+            style={{ width: 28, height: 28, color: 'var(--icon-color)', background: 'none', border: 'none', cursor: 'pointer' }}
           >
             <Icon className="w-4 h-4" />
           </motion.button>
@@ -80,7 +80,7 @@ export function TopBar() {
           whileTap={{ scale: 0.88 }}
           onClick={toggleTheme}
           className="flex items-center justify-center rounded-full"
-          style={{ width: 28, height: 28, color: 'rgba(255,255,255,0.35)', background: 'none', border: 'none', cursor: 'pointer' }}
+          style={{ width: 28, height: 28, color: 'var(--icon-color)', background: 'none', border: 'none', cursor: 'pointer' }}
           title="Toggle Theme"
         >
           {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
@@ -93,7 +93,7 @@ export function TopBar() {
             className="rounded-full overflow-hidden cursor-pointer"
             style={{
               width: 28, height: 28,
-              boxShadow: '0 0 0 1.5px rgba(255,255,255,0.15), 0 0 12px rgba(0,0,0,0.4)',
+              boxShadow: '0 0 0 1.5px var(--bar-border), 0 0 12px rgba(0,0,0,0.4)',
               transition: 'box-shadow 0.2s',
             }}
             title="Profile"
@@ -115,7 +115,7 @@ export function TopBar() {
         </div>
 
         {/* Divider */}
-        <div style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.08)', marginLeft: 2, marginRight: 2 }} />
+        <div style={{ width: 1, height: 16, background: 'var(--bar-border)', marginLeft: 2, marginRight: 2 }} />
 
         {/* Window Controls — macOS style */}
         <div className="flex items-center gap-1.5">

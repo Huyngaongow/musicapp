@@ -3,7 +3,8 @@ import { usePlayerStore } from '../../stores/playerStore'
 import { useLibraryStore } from '../../stores/libraryStore'
 import { useColorExtract } from '../../hooks/useColorExtract'
 import { Heart, Radio, Calendar } from 'lucide-react'
-
+import { useState, useEffect } from 'react'
+import { MarqueeText } from '../ui/MarqueeText'
 export function AlbumArt() {
   const { currentSong, isPlaying } = usePlayerStore()
   const { toggleFavorite } = useLibraryStore()
@@ -13,9 +14,14 @@ export function AlbumArt() {
 
   const glowColor = colors[0] || 'rgba(0,212,255,0.4)'
   const glowColor2 = colors[1] || 'rgba(79,127,255,0.3)'
+  const [imgLoaded, setImgLoaded] = useState(false)
+
+  useEffect(() => {
+    setImgLoaded(false)
+  }, [currentSong.id])
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full">
+    <div className="flex flex-col items-center gap-6 w-full min-w-0">
       {/* Album Art Container */}
       <div className="relative group">
 
@@ -66,11 +72,25 @@ export function AlbumArt() {
               boxShadow: `0 32px 72px rgba(0,0,0,0.7), 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08)`,
             }}
           >
+            {!imgLoaded && (
+              <motion.div
+                className="absolute inset-0 bg-white/5"
+                animate={{ opacity: [0.5, 0.8, 0.5] }}
+                transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
+              />
+            )}
             <img
               src={currentSong.cover}
               alt={currentSong.album}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover transition-opacity duration-500"
+              style={{ opacity: imgLoaded ? 1 : 0 }}
               crossOrigin="anonymous"
+              onLoad={() => setImgLoaded(true)}
+              onError={(e) => {
+                const target = e.target as HTMLImageElement
+                target.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMSkiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjQiLz48bGluZSB4MT0iMiIgeTE9IjEyIiB4Mj0iMjIiIHkyPSIxMiIvPjxlbGxpcHNlIGN4PSIxMiIgY3k9IjEyIiByeD0iNCIgcnk9IjEwIi8+PC9zdmc+'
+                setImgLoaded(true)
+              }}
             />
 
             {/* Glass reflection overlay */}
@@ -98,18 +118,18 @@ export function AlbumArt() {
               onClick={() => toggleFavorite(currentSong.id)}
               className="absolute bottom-3 right-3 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all duration-200"
               style={{
-                background: currentSong.isFavorite
+                background: useLibraryStore.getState().songs.find(s => s.id === currentSong.id)?.isFavorite
                   ? 'rgba(239,68,68,0.25)'
                   : 'rgba(0,0,0,0.35)',
-                border: currentSong.isFavorite
+                border: useLibraryStore.getState().songs.find(s => s.id === currentSong.id)?.isFavorite
                   ? '1px solid rgba(239,68,68,0.5)'
                   : '1px solid rgba(255,255,255,0.12)',
               }}
             >
               <Heart
                 className="w-4 h-4"
-                fill={currentSong.isFavorite ? '#ef4444' : 'none'}
-                stroke={currentSong.isFavorite ? '#ef4444' : 'rgba(255,255,255,0.6)'}
+                fill={useLibraryStore.getState().songs.find(s => s.id === currentSong.id)?.isFavorite ? '#ef4444' : 'none'}
+                stroke={useLibraryStore.getState().songs.find(s => s.id === currentSong.id)?.isFavorite ? '#ef4444' : 'rgba(255,255,255,0.6)'}
               />
             </motion.button>
           </motion.div>
@@ -124,11 +144,11 @@ export function AlbumArt() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.4, ease: [0.0, 0.0, 0.2, 1] }}
-          className="w-full text-center px-2"
+          className="w-full text-center px-2 min-w-0 overflow-hidden"
         >
           {/* Title */}
           <h2
-            className="font-bold leading-tight mb-1 truncate"
+            className="font-bold leading-tight mb-1 main-song-title w-full overflow-hidden"
             style={{
               fontSize: '1.4rem',
               letterSpacing: '-0.02em',
@@ -136,12 +156,12 @@ export function AlbumArt() {
               textShadow: '0 2px 16px rgba(0,0,0,0.5)',
             }}
           >
-            {currentSong.title}
+            <MarqueeText text={currentSong.title} />
           </h2>
 
           {/* Artist */}
           <p
-            className="mb-3 truncate"
+            className="mb-3 truncate main-song-artist"
             style={{
               fontSize: '0.9rem',
               color: 'rgba(255,255,255,0.5)',

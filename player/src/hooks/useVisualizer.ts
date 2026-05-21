@@ -3,7 +3,8 @@ import { usePlayerStore } from '../stores/playerStore'
 
 export function useVisualizer(
   canvasRef: React.RefObject<HTMLCanvasElement>,
-  analyserRef: React.RefObject<AnalyserNode | null>
+  analyserRef: React.RefObject<AnalyserNode | null>,
+  colors: string[] = []
 ) {
   const animFrameRef = useRef<number>(0)
   const isPlaying = usePlayerStore(s => s.isPlaying)
@@ -54,14 +55,14 @@ export function useVisualizer(
       const srcIdx = Math.floor((i / barCount) * (dataArray.length * 0.7))
       const value = dataArray[srcIdx] / 255
 
-      // Smooth decay
-      barHeights.current[i] = Math.max(barHeights.current[i] * 0.82, value)
+      // Smooth decay (increased from 0.82 to 0.88 for smoother bars)
+      barHeights.current[i] = Math.max(barHeights.current[i] * 0.88, value)
 
       // Peak hold with fast drop
       if (value > peakHeights.current[i]) {
         peakHeights.current[i] = value
       } else {
-        peakHeights.current[i] = Math.max(0, peakHeights.current[i] - 0.015)
+        peakHeights.current[i] = Math.max(0, peakHeights.current[i] - 0.012)
       }
 
       const barH = Math.max(2, barHeights.current[i] * height)
@@ -70,16 +71,33 @@ export function useVisualizer(
       const y = height - barH
       const alpha = barHeights.current[i]
 
-      // Main bar gradient: cyan -> blue -> purple
+      // Main bar gradient: adaptive to album art
       const grad = ctx.createLinearGradient(x, y, x, height)
-      grad.addColorStop(0, `rgba(168,85,247,${Math.min(1, alpha * 1.5)})`)
-      grad.addColorStop(0.4, `rgba(79,127,255,${Math.min(1, alpha * 1.2)})`)
-      grad.addColorStop(0.8, `rgba(0,212,255,${Math.min(1, alpha * 1.1)})`)
-      grad.addColorStop(1, `rgba(0,180,255,0.08)`)
+      
+      const c1 = colors[0] || '168, 85, 247' // Purple fallback
+      const c2 = colors[1] || '79, 127, 255' // Blue fallback
+      const c3 = colors[2] || '0, 212, 255'  // Cyan fallback
+      
+      const toRgba = (colorStr: string, a: number) => {
+        if (colorStr.startsWith('rgb(')) {
+          return colorStr.replace('rgb(', 'rgba(').replace(')', `, ${a})`)
+        }
+        return `rgba(${colorStr}, ${a})`
+      }
+
+      grad.addColorStop(0, toRgba(c1, Math.min(1, alpha * 1.5)))
+      grad.addColorStop(0.4, toRgba(c2, Math.min(1, alpha * 1.2)))
+      grad.addColorStop(0.8, toRgba(c3, Math.min(1, alpha * 1.1)))
+      grad.addColorStop(1, toRgba(c3, 0.08))
 
       ctx.fillStyle = grad
       ctx.beginPath()
-      ctx.roundRect(x, y, barWidth, barH, [2, 2, 0, 0])
+      
+      // Use bezier easing for bar heights
+      const easedH = Math.pow(alpha, 1.2) * height
+      const finalH = Math.max(2, easedH)
+      
+      ctx.roundRect(x, height - finalH, barWidth, finalH, [2, 2, 0, 0])
       ctx.fill()
 
       // Peak dot
@@ -88,31 +106,21 @@ export function useVisualizer(
         ctx.fillRect(x, peakY - 1.5, barWidth, 1.5)
       }
 
-      // Glow effect for tall bars
-      if (alpha > 0.5) {
-        ctx.shadowBlur = 8
-        ctx.shadowColor = `rgba(0,212,255,${alpha * 0.4})`
-        ctx.fillStyle = `rgba(0,212,255,${alpha * 0.12})`
-        ctx.fillRect(x, y, barWidth, barH)
+      // Glow effect for tall bars & bass (i < 8)
+      if (alpha > 0.5 || (i < 8 && alpha > 0.6)) {
+        const glowColor = toRgba(c3, 1) // Base cyan fallback
+        ctx.shadowBlur = i < 8 ? 16 : 8
+        ctx.shadowColor = toRgba(c3, alpha * 0.5)
+        ctx.fillStyle = toRgba(c3, alpha * 0.15)
+        ctx.fillRect(x, height - Math.max(2, Math.pow(alpha, 1.2) * height), barWidth, Math.max(2, Math.pow(alpha, 1.2) * height))
         ctx.shadowBlur = 0
       }
     }
 
-    // Edge fade mask
-    const leftFade = ctx.createLinearGradient(0, 0, width * 0.08, 0)
-    leftFade.addColorStop(0, 'rgba(4,8,20,1)')
-    leftFade.addColorStop(1, 'rgba(4,8,20,0)')
-    ctx.fillStyle = leftFade
-    ctx.fillRect(0, 0, width * 0.08, height)
-
-    const rightFade = ctx.createLinearGradient(width * 0.92, 0, width, 0)
-    rightFade.addColorStop(0, 'rgba(4,8,20,0)')
-    rightFade.addColorStop(1, 'rgba(4,8,20,1)')
-    ctx.fillStyle = rightFade
-    ctx.fillRect(width * 0.92, 0, width * 0.08, height)
+    // Edge fade is now handled via CSS mask on the canvas
 
     animFrameRef.current = requestAnimationFrame(draw)
-  }, [canvasRef, analyserRef, isPlaying])
+  }, [canvasRef, analyserRef, isPlaying, colors])
 
   useEffect(() => {
     animFrameRef.current = requestAnimationFrame(draw)

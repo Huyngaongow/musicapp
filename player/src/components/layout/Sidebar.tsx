@@ -1,7 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Home, Compass, Heart, ListMusic, Download, Plus, Music2
+  Home, Compass, Heart, ListMusic, Download, Plus, Music2, Clock
 } from 'lucide-react'
 import { useUIStore, type NavItem } from '../../stores/uiStore'
 import { useLibraryStore } from '../../stores/libraryStore'
@@ -10,6 +10,7 @@ import { useState } from 'react'
 const mainNavItems: { id: NavItem; label: string; icon: React.ReactNode }[] = [
   { id: 'home', label: 'Home', icon: <Home className="w-4 h-4" /> },
   { id: 'discover', label: 'Discover', icon: <Compass className="w-4 h-4" /> },
+  { id: 'recent', label: 'Recently Played', icon: <Clock className="w-4 h-4" /> },
 ]
 
 const libraryNavItems: { id: NavItem; label: string; icon: React.ReactNode }[] = [
@@ -38,10 +39,12 @@ export function Sidebar() {
       transition={{ type: 'spring', stiffness: 350, damping: 32 }}
       className="relative flex flex-col h-full flex-shrink-0 overflow-hidden"
       style={{
-        background: 'rgba(4,8,20,0.6)',
-        borderRight: '1px solid rgba(255,255,255,0.05)',
+        background: 'var(--bg-sidebar)',
+        borderRight: '1px solid var(--bar-border)',
         backdropFilter: 'blur(24px)',
         WebkitBackdropFilter: 'blur(24px)',
+        borderTopLeftRadius: '16px',
+        borderBottomLeftRadius: '16px',
       }}
     >
       {/* Logo */}
@@ -68,13 +71,13 @@ export function Sidebar() {
             >
               <span
                 className="font-bold leading-tight truncate"
-                style={{ color: 'rgba(255,255,255,0.9)', fontSize: '0.9rem', letterSpacing: '-0.02em' }}
+                style={{ color: 'var(--text-main)', fontSize: '0.9rem', letterSpacing: '-0.02em' }}
               >
                 气水音乐
               </span>
               <span
                 className="truncate"
-                style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.68rem', letterSpacing: '0.04em' }}
+                style={{ color: 'var(--text-muted)', fontSize: '0.68rem', letterSpacing: '0.04em' }}
               >
                 MUSIC PLAYER
               </span>
@@ -92,7 +95,7 @@ export function Sidebar() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="px-3 mb-1.5 uppercase"
-              style={{ color: 'rgba(255,255,255,0.2)', fontSize: '0.62rem', letterSpacing: '0.1em', fontWeight: 600 }}
+              style={{ color: 'var(--text-muted)', fontSize: '0.62rem', letterSpacing: '0.1em', fontWeight: 600 }}
             >
               Menu
             </motion.p>
@@ -109,10 +112,9 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Divider */}
       <div
         className="mx-4 mb-2 h-px"
-        style={{ background: 'rgba(255,255,255,0.05)' }}
+        style={{ background: 'var(--bar-border)' }}
       />
 
       {/* Library Nav */}
@@ -125,7 +127,7 @@ export function Sidebar() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="uppercase"
-                style={{ color: 'rgba(255,255,255,0.2)', fontSize: '0.62rem', letterSpacing: '0.1em', fontWeight: 600 }}
+                style={{ color: 'var(--text-muted)', fontSize: '0.62rem', letterSpacing: '0.1em', fontWeight: 600 }}
               >
                 My Music
               </motion.p>
@@ -136,7 +138,7 @@ export function Sidebar() {
             whileTap={{ scale: 0.88 }}
             onClick={() => setShowNewPlaylist(true)}
             className="w-5 h-5 rounded-md flex items-center justify-center transition-colors"
-            style={{ color: 'rgba(255,255,255,0.3)' }}
+            style={{ color: 'var(--icon-color)' }}
             title="New Playlist"
           >
             <Plus className="w-3 h-3" />
@@ -173,10 +175,11 @@ export function Sidebar() {
                 if (e.key === 'Escape') setShowNewPlaylist(false)
               }}
               placeholder="Playlist name…"
-              className="w-full rounded-xl px-3 py-2 text-xs text-white placeholder-white/25 outline-none"
+              className="w-full rounded-xl px-3 py-2 text-xs outline-none"
               style={{
-                background: 'rgba(255,255,255,0.07)',
-                border: '1px solid rgba(0,212,255,0.35)',
+                color: 'var(--text-main)',
+                background: 'var(--bar-border)',
+                border: '1px solid var(--icon-active)',
                 boxShadow: '0 0 12px rgba(0,212,255,0.1)',
               }}
             />
@@ -187,7 +190,7 @@ export function Sidebar() {
       {/* Bottom fade */}
       <div
         className="absolute bottom-0 left-0 right-0 h-8 pointer-events-none"
-        style={{ background: 'linear-gradient(to top, rgba(4,8,20,0.6), transparent)' }}
+        style={{ background: 'linear-gradient(to top, var(--bg-sidebar), transparent)' }}
       />
     </motion.aside>
   )
@@ -216,19 +219,19 @@ function NavButton({
         height: 56,
         borderRadius: 12,
         background: active ? 'rgba(0,212,255,0.08)' : 'transparent',
-        color: active ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)',
+        color: active ? 'var(--text-main)' : 'var(--text-sub)',
         transition: 'background 0.2s ease, color 0.2s ease',
       }}
       onMouseEnter={e => {
         if (!active) {
-          e.currentTarget.style.background = 'rgba(255,255,255,0.05)'
-          e.currentTarget.style.color = 'rgba(255,255,255,0.7)'
+          e.currentTarget.style.background = 'rgba(128,128,128,0.05)'
+          e.currentTarget.style.color = 'var(--text-main)'
         }
       }}
       onMouseLeave={e => {
         if (!active) {
           e.currentTarget.style.background = 'transparent'
-          e.currentTarget.style.color = 'rgba(255,255,255,0.4)'
+          e.currentTarget.style.color = 'var(--text-sub)'
         }
       }}
     >
@@ -252,7 +255,7 @@ function NavButton({
       {/* Icon */}
       <motion.span
         animate={{
-          color: active ? '#00d4ff' : 'rgba(255,255,255,0.35)',
+          color: active ? 'var(--icon-active)' : 'var(--icon-color)',
           scale: active ? 1.05 : 1,
         }}
         transition={{ duration: 0.2 }}

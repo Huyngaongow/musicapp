@@ -2,7 +2,7 @@ import { useCallback, useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   SkipBack, SkipForward, Repeat, Repeat1, Shuffle,
-  Volume2, VolumeX, Volume1, ListMusic, Heart,
+  Volume2, VolumeX, Volume1, ListMusic, Heart, Maximize2, Loader2, AppWindow
 } from 'lucide-react'
 import { usePlayerStore } from '../../stores/playerStore'
 import { useLibraryStore } from '../../stores/libraryStore'
@@ -11,10 +11,11 @@ import { IconButton, PlayButton } from '../ui/Button'
 import { formatTime } from '../../utils/formatTime'
 import { Visualizer } from './Visualizer'
 import React from 'react'
-
+import { MarqueeText } from '../ui/MarqueeText'
 interface PlayerControlsProps {
   analyserRef: React.RefObject<AnalyserNode | null>
   onSeek: (time: number) => void
+  colors?: string[]
 }
 
 /* ── Scrubber with hover-reveal thumb ──────────────────────── */
@@ -88,7 +89,7 @@ function Scrubber({
           className="absolute inset-y-0 left-0 rounded-full pointer-events-none"
           style={{
             width: `${hoverPercent}%`,
-            background: 'rgba(255,255,255,0.1)',
+            background: 'var(--bar-border)',
             transition: 'none',
           }}
         />
@@ -137,61 +138,43 @@ function VolumePill({
   onVolume: (v: number) => void
   onToggleMute: () => void
 }) {
-  const [expanded, setExpanded] = useState(false)
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2
   const display = isMuted ? 0 : volume
 
   return (
-    <motion.div
-      className="flex items-center gap-1.5 rounded-full overflow-hidden"
-      style={{
-        background: expanded ? 'rgba(255,255,255,0.07)' : 'transparent',
-        border: expanded ? '1px solid rgba(255,255,255,0.1)' : '1px solid transparent',
-        padding: expanded ? '4px 10px 4px 6px' : '4px',
-        transition: 'background 0.2s, border 0.2s, padding 0.2s',
-      }}
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
-    >
+    <div className="flex items-center gap-2 volume-container flex-shrink-0" style={{ width: 100 }}>
       <button
         onClick={onToggleMute}
         title={isMuted ? 'Unmute' : 'Mute'}
-        className="flex-shrink-0 flex items-center justify-center rounded-full"
-        style={{ color: 'rgba(255,255,255,0.5)', width: 28, height: 28 }}
+        className="flex-shrink-0 flex items-center justify-center rounded-full transition-colors"
+        style={{ color: 'var(--icon-color)', width: 28, height: 28 }}
+        onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
+        onMouseLeave={e => e.currentTarget.style.color = 'var(--icon-color)'}
       >
         <VolumeIcon className="w-4 h-4" />
       </button>
 
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 72, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            style={{ overflow: 'hidden', flexShrink: 0 }}
-          >
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value={display}
-              onChange={(e) => onVolume(parseFloat(e.target.value))}
-              className="w-full"
-              aria-label={`Volume ${Math.round(display * 100)}%`}
-              title={`Volume: ${Math.round(display * 100)}%`}
-              style={{ display: 'block' }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+      <input
+        type="range"
+        id="volumeSlider"
+        min="0"
+        max="1"
+        step="0.01"
+        value={display}
+        onChange={(e) => onVolume(parseFloat(e.target.value))}
+        className="flex-1 w-full min-w-0"
+        aria-label={`Volume ${Math.round(display * 100)}%`}
+        title={`Volume: ${Math.round(display * 100)}%`}
+        style={{
+          background: `linear-gradient(to right, var(--icon-active) 0%, rgba(168,85,247,0.9) ${display * 100}%, var(--bar-border) ${display * 100}%, var(--bar-border) 100%)`
+        }}
+      />
+    </div>
   )
 }
 
 /* ── Main component ────────────────────────────────────────── */
-export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
+export function PlayerControls({ analyserRef, onSeek, colors = [] }: PlayerControlsProps) {
   const {
     currentSong,
     isPlaying,
@@ -208,30 +191,33 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
     toggleShuffle,
     playNext,
     playPrev,
+    isLoading,
+    crossfadeDuration,
   } = usePlayerStore()
 
-  const { toggleFavorite } = useLibraryStore()
-  const { toggleQueue, isQueueOpen } = useUIStore()
+  const { toggleFavorite, songs } = useLibraryStore()
+  const { toggleQueue, isQueueOpen, isMiniPlayer, toggleMiniPlayer, isNowPlayingWidget, toggleNowPlayingWidget } = useUIStore()
 
+  const liveCurrentSong = currentSong ? (songs.find(s => s.id === currentSong.id) || currentSong) : null
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat
 
   return (
     <div
       className="flex-shrink-0"
       style={{
-        borderTop: '1px solid rgba(255,255,255,0.06)',
-        background: 'rgba(4,8,20,0.88)',
+        borderTop: '1px solid var(--bar-border)',
+        background: 'var(--bg-bottombar)',
         backdropFilter: 'blur(48px)',
         WebkitBackdropFilter: 'blur(48px)',
       }}
     >
       {/* ── Visualizer strip ── */}
       <div className="h-16 px-6 relative overflow-hidden">
-        <Visualizer analyserRef={analyserRef} className="absolute inset-0" />
+        <Visualizer analyserRef={analyserRef} className="absolute inset-0" colors={colors} />
         <div
           className="absolute inset-x-0 bottom-0 h-8 pointer-events-none"
           style={{
-            background: 'linear-gradient(to bottom, transparent, rgba(4,8,20,0.75))',
+            background: 'linear-gradient(to bottom, transparent, var(--bg-bottombar))',
           }}
         />
       </div>
@@ -241,7 +227,7 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
         <div className="flex items-center gap-3 mb-4">
           <span
             className="tabular-nums text-right flex-shrink-0 select-none"
-            style={{ color: 'rgba(255,255,255,0.32)', fontSize: '0.7rem', width: 34 }}
+            style={{ color: 'var(--text-muted)', fontSize: '0.7rem', width: 34 }}
           >
             {formatTime(progress)}
           </span>
@@ -250,7 +236,7 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
 
           <span
             className="tabular-nums flex-shrink-0 select-none"
-            style={{ color: 'rgba(255,255,255,0.32)', fontSize: '0.7rem', width: 34 }}
+            style={{ color: 'var(--text-muted)', fontSize: '0.7rem', width: 34 }}
           >
             {formatTime(duration || currentSong?.duration || 0)}
           </span>
@@ -260,7 +246,7 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
         <div className="flex items-center justify-between gap-4">
 
           {/* Left — Now playing info */}
-          <div className="flex items-center gap-3 w-56 min-w-0">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
             <AnimatePresence mode="wait">
               {currentSong && (
                 <motion.div
@@ -276,6 +262,9 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
                       src={currentSong.cover}
                       alt={`${currentSong.title} cover`}
                       className="rounded-xl object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMSkiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjQiLz48bGluZSB4MT0iMiIgeTE9IjEyIiB4Mj0iMjIiIHkyPSIxMiIvPjxlbGxpcHNlIGN4PSIxMiIgY3k9IjEyIiByeD0iNCIgcnk9IjEwIi8+PC9zdmc+'
+                      }}
                       style={{
                         width: 44,
                         height: 44,
@@ -296,23 +285,20 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
                     )}
                   </div>
 
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className="font-semibold truncate leading-tight"
+                  <div className="bottom-bar-left-content flex-1">
+                    <div
+                      className="bottom-bar-song-text"
                       style={{
-                        color: 'rgba(255,255,255,0.92)',
-                        fontSize: '0.82rem',
                         letterSpacing: '-0.01em',
                       }}
                     >
-                      {currentSong.title}
-                    </p>
-                    <p
-                      className="truncate mt-0.5"
-                      style={{ color: 'rgba(255,255,255,0.36)', fontSize: '0.7rem' }}
-                    >
-                      {currentSong.artist}
-                    </p>
+                      <div className="font-semibold overflow-hidden w-full" style={{ color: 'var(--text-main)', maxWidth: 130 }}>
+                        <MarqueeText text={currentSong.title} />
+                      </div>
+                      <span className="sub" style={{ color: 'var(--text-sub)' }}>
+                        {currentSong.artist}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Inline favourite toggle */}
@@ -320,16 +306,16 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
                     whileHover={{ scale: 1.2 }}
                     whileTap={{ scale: 0.82 }}
                     onClick={() => toggleFavorite(currentSong.id)}
-                    title={currentSong.isFavorite ? 'Unfavourite' : 'Favourite'}
+                    title={liveCurrentSong?.isFavorite ? 'Unfavourite' : 'Favourite'}
                     className="flex-shrink-0 p-1"
                     style={{
-                      color: currentSong.isFavorite ? '#f87171' : 'rgba(255,255,255,0.28)',
+                      color: liveCurrentSong?.isFavorite ? '#f87171' : 'var(--text-sub)',
                       transition: 'color 0.2s ease',
                     }}
                   >
                     <Heart
                       className="w-3.5 h-3.5"
-                      fill={currentSong.isFavorite ? 'currentColor' : 'none'}
+                      fill={liveCurrentSong?.isFavorite ? 'currentColor' : 'none'}
                     />
                   </motion.button>
                 </motion.div>
@@ -353,11 +339,18 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
               <SkipBack className="w-5 h-5" />
             </IconButton>
 
-            <PlayButton
-              isPlaying={isPlaying}
-              onClick={() => setIsPlaying(!isPlaying)}
-              size="lg"
-            />
+            <div className="relative">
+              <PlayButton
+                isPlaying={isPlaying}
+                onClick={() => setIsPlaying(!isPlaying)}
+                size="lg"
+              />
+              {isLoading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-full pointer-events-none">
+                  <Loader2 className="w-5 h-5 text-cyan-400 animate-spin" />
+                </div>
+              )}
+            </div>
 
             <IconButton onClick={playNext} size="md" title="Next">
               <SkipForward className="w-5 h-5" />
@@ -374,8 +367,22 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
             </IconButton>
           </div>
 
-          {/* Right — Volume + Queue */}
-          <div className="flex items-center gap-1 w-56 justify-end">
+          {/* Right — Volume + Queue + Mini */}
+          <div className="flex items-center gap-2.5 flex-1 justify-end">
+            <AnimatePresence>
+              {crossfadeDuration > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, width: 0 }}
+                  animate={{ opacity: 1, width: 'auto' }}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-400/10 border border-cyan-400/20 mr-2"
+                  title={`Crossfade active (${crossfadeDuration}s)`}
+                >
+                  <div className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                  <span className="text-[10px] font-bold text-cyan-400 select-none">CF</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             <VolumePill
               volume={volume}
               isMuted={isMuted}
@@ -390,6 +397,24 @@ export function PlayerControls({ analyserRef, onSeek }: PlayerControlsProps) {
               title="Queue"
             >
               <ListMusic className="w-4 h-4" />
+            </IconButton>
+            <IconButton
+              onClick={() => {
+                toggleMiniPlayer()
+              }}
+              active={isMiniPlayer}
+              size="sm"
+              title="Mini Player"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </IconButton>
+            <IconButton
+              onClick={() => toggleNowPlayingWidget()}
+              active={isNowPlayingWidget}
+              size="sm"
+              title="Desktop Widget"
+            >
+              <AppWindow className="w-4 h-4" />
             </IconButton>
           </div>
 

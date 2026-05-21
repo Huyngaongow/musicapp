@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Search, X, Play, Loader2 } from 'lucide-react'
 import { useLibraryStore } from '../../stores/libraryStore'
@@ -24,6 +25,18 @@ export function SearchBar() {
     inputRef.current?.focus()
   }
 
+  // Ctrl+K shortcut
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   const handleResultClick = (song: any) => {
     // Add to library
     addSongs([song])
@@ -47,7 +60,33 @@ export function SearchBar() {
   }
 
   return (
-    <div className="relative flex flex-col" style={{ WebkitAppRegion: 'no-drag' } as any}>
+    <div className="relative flex flex-col search-box-container" style={{ WebkitAppRegion: 'no-drag' } as any}>
+      {/* Overlay */}
+      <AnimatePresence>
+        {(isFocused || isSearching) && createPortal(
+          <motion.div
+            initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+            animate={{ opacity: 1, backdropFilter: 'blur(6px)' }}
+            exit={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="search-blur-overlay"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 998,
+              background: 'rgba(0,0,0,0.35)',
+              WebkitBackdropFilter: 'blur(6px)',
+              pointerEvents: 'auto',
+            }}
+            onClick={() => {
+              setIsFocused(false)
+              inputRef.current?.blur()
+            }}
+          />,
+          document.body
+        )}
+      </AnimatePresence>
+
       <motion.div
         animate={{ width: isFocused ? 340 : 260 }}
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
@@ -56,8 +95,8 @@ export function SearchBar() {
         <div
           className="relative flex items-center w-full rounded-full px-4 py-1.5"
           style={{
-            background: isFocused ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.05)',
-            border: `1px solid ${isFocused ? 'rgba(0,212,255,0.45)' : 'rgba(255,255,255,0.08)'}`,
+            background: isFocused ? 'var(--bg-card)' : 'var(--bar-border)',
+            border: `1px solid ${isFocused ? 'var(--icon-active)' : 'var(--bar-border)'}`,
             boxShadow: isFocused
               ? '0 0 0 3px rgba(0,212,255,0.08), 0 0 20px rgba(0,212,255,0.12)'
               : 'none',
@@ -72,7 +111,7 @@ export function SearchBar() {
           >
             <Search
               className="w-3.5 h-3.5 flex-shrink-0"
-              style={{ color: isFocused ? 'rgba(0,212,255,0.8)' : 'rgba(255,255,255,0.35)' }}
+              style={{ color: isFocused ? 'var(--icon-active)' : 'var(--icon-color)' }}
             />
           </motion.div>
           <input
@@ -86,8 +125,8 @@ export function SearchBar() {
               setTimeout(() => setIsFocused(false), 200)
             }}
             placeholder="Search online..."
-            className="flex-1 bg-transparent text-white text-sm placeholder-white/25 outline-none px-2.5"
-            style={{ letterSpacing: '-0.01em' }}
+            className="flex-1 bg-transparent text-sm outline-none px-2.5"
+            style={{ color: 'var(--text-main)', letterSpacing: '-0.01em' }}
           />
           <AnimatePresence mode="wait">
             {isSearching ? (
@@ -96,7 +135,8 @@ export function SearchBar() {
                 initial={{ opacity: 0, scale: 0.7 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.7 }}
-                className="text-white/40 flex-shrink-0"
+                className="flex-shrink-0"
+                style={{ color: 'var(--icon-color)' }}
               >
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               </motion.div>
@@ -107,11 +147,28 @@ export function SearchBar() {
                 animate={{ opacity: 1, scale: 1, rotate: 0 }}
                 exit={{ opacity: 0, scale: 0.7, rotate: 90 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-                onClick={clear}
-                className="text-white/30 hover:text-white/70 transition-colors flex-shrink-0"
+                className="transition-colors flex-shrink-0"
+                style={{ color: 'var(--icon-color)' }}
+                onMouseEnter={e => e.currentTarget.style.color = 'var(--text-main)'}
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--icon-color)'}
               >
                 <X className="w-3.5 h-3.5" />
               </motion.button>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {!isFocused && !searchQuery && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              >
+                <div className="flex items-center gap-1 rounded px-1.5 py-0.5" style={{ background: 'var(--bar-border)' }}>
+                  <span className="text-[9px] font-semibold" style={{ color: 'var(--text-sub)' }}>Ctrl K</span>
+                </div>
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
@@ -125,14 +182,17 @@ export function SearchBar() {
             animate={{ opacity: 1, y: 8, scale: 1 }}
             exit={{ opacity: 0, y: -5, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            className="absolute top-full left-0 right-0 z-40 rounded-2xl overflow-hidden glass-elevated"
+            className="absolute top-full left-0 right-0 search-results-dropdown"
             style={{
-              boxShadow: '0 24px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08)',
+              zIndex: 10000,
+              isolation: 'isolate',
+              borderRadius: 14,
+              overflow: 'hidden',
             }}
           >
             <div className="max-h-[360px] overflow-y-auto scrollbar-hide py-2">
               {searchResults.length === 0 && !isSearching && (
-                <div className="py-8 text-center text-white/40 text-sm">
+                <div className="py-8 text-center text-sm" style={{ color: 'var(--text-sub)' }}>
                   No online results found
                 </div>
               )}
@@ -143,7 +203,9 @@ export function SearchBar() {
                   transition={{ delay: idx * 0.04 }}
                   key={result.id}
                   onClick={() => handleResultClick(result)}
-                  className="flex items-center gap-3 px-3 py-2.5 mx-2 rounded-xl cursor-pointer hover:bg-white/10 transition-colors group"
+                  className="flex items-center gap-3 px-3 py-2.5 mx-2 rounded-xl cursor-pointer transition-colors group"
+                  onMouseEnter={e => e.currentTarget.style.background = 'var(--bar-border)'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
                   <div className="relative w-10 h-10 rounded-lg overflow-hidden flex-shrink-0 bg-black/40">
                     <img src={result.cover} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -152,10 +214,10 @@ export function SearchBar() {
                     </div>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-[13px] font-semibold text-white/95 truncate">{result.title}</h4>
-                    <p className="text-[11px] text-white/40 truncate mt-0.5">{result.artist}</p>
+                    <h4 className="text-[13px] font-semibold truncate" style={{ color: 'var(--text-main)' }}>{result.title}</h4>
+                    <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-sub)' }}>{result.artist}</p>
                   </div>
-                  <div className="text-[11px] text-white/30 font-mono flex-shrink-0">
+                  <div className="text-[11px] font-mono flex-shrink-0" style={{ color: 'var(--text-muted)' }}>
                     {formatTime(result.duration)}
                   </div>
                 </motion.div>

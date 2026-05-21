@@ -107,6 +107,8 @@ function createWindow() {
 }
 
 // IPC: Window controls
+let originalBounds: Electron.Rectangle | null = null
+
 ipcMain.on('window-minimize', () => win?.minimize())
 ipcMain.on('window-maximize', () => {
   if (win?.isMaximized()) {
@@ -117,6 +119,28 @@ ipcMain.on('window-maximize', () => {
 })
 ipcMain.on('window-close', () => win?.close())
 ipcMain.handle('window-is-maximized', () => win?.isMaximized())
+
+ipcMain.on('set-widget-mode', (_event, isWidget: boolean) => {
+  if (!win) return
+  if (isWidget) {
+    originalBounds = win.getBounds()
+    win.setMinimumSize(0, 0)
+    win.setSize(740, 280, true)
+    win.setResizable(false)
+    win.setMaximizable(false)
+    win.setAlwaysOnTop(true, 'floating')
+  } else {
+    win.setResizable(true)
+    win.setMaximizable(true)
+    if (originalBounds) {
+      win.setBounds(originalBounds, true)
+    } else {
+      win.setSize(1280, 800, true)
+    }
+    win.setMinimumSize(900, 600)
+    win.setAlwaysOnTop(false)
+  }
+})
 
 // IPC: Open file dialog for MP3 import
 ipcMain.handle('open-file-dialog', async () => {

@@ -59,13 +59,17 @@ export function useLyrics() {
     setCurrentIndex(idx)
   }, [progress, lyrics])
 
-  // Auto-scroll to active lyric
+  // Auto-scroll to active lyric (throttled)
   useEffect(() => {
     if (activeRef.current) {
-      activeRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      })
+      // Small timeout to prevent jitter on rapid updates
+      const t = setTimeout(() => {
+        activeRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        })
+      }, 150)
+      return () => clearTimeout(t)
     }
   }, [currentIndex])
 

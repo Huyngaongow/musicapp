@@ -19,9 +19,12 @@ interface LibraryState {
   removeSong: (id: string) => void
   toggleFavorite: (id: string) => void
   addPlaylist: (name: string) => void
+  renamePlaylist: (id: string, newName: string) => void
   removePlaylist: (id: string) => void
+  updatePlaylistCover: (id: string, coverUrl: string) => void
   addToPlaylist: (playlistId: string, songId: string) => void
   removeFromPlaylist: (playlistId: string, songId: string) => void
+  removeSongFromAllPlaylists: (songId: string) => void
   setSearchQuery: (q: string) => void
   searchOnline: (q: string) => Promise<void>
   clearSearchResults: () => void
@@ -56,9 +59,12 @@ export const useLibraryStore = create<LibraryState>()(
         ],
       })),
 
-      removeSong: (id) => set((s) => ({
-        songs: s.songs.filter(song => song.id !== id),
-      })),
+      removeSong: (id) => {
+        set((s) => ({
+          songs: s.songs.filter(song => song.id !== id),
+        }))
+        get().removeSongFromAllPlaylists(id)
+      },
 
       toggleFavorite: (id) => set((s) => ({
         songs: s.songs.map(song =>
@@ -79,6 +85,14 @@ export const useLibraryStore = create<LibraryState>()(
         ],
       })),
 
+      renamePlaylist: (id, newName) => set((s) => ({
+        playlists: s.playlists.map(p => p.id === id ? { ...p, name: newName } : p)
+      })),
+
+      updatePlaylistCover: (id, coverUrl) => set((s) => ({
+        playlists: s.playlists.map(p => p.id === id ? { ...p, cover: coverUrl } : p)
+      })),
+
       removePlaylist: (id) => set((s) => ({
         playlists: s.playlists.filter(p => p.id !== id),
       })),
@@ -97,6 +111,13 @@ export const useLibraryStore = create<LibraryState>()(
             ? { ...p, songIds: p.songIds.filter(id => id !== songId) }
             : p
         ),
+      })),
+
+      removeSongFromAllPlaylists: (songId) => set((s) => ({
+        playlists: s.playlists.map(p => ({
+          ...p,
+          songIds: p.songIds.filter(id => id !== songId)
+        }))
       })),
 
       setSearchQuery: (q) => set({ searchQuery: q }),

@@ -8,22 +8,37 @@ export function ImportDrop() {
   const [isDragging, setIsDragging] = useState(false)
   const { addSongs } = useLibraryStore()
 
-  const processFiles = useCallback((files: FileList | File[]) => {
-    const audioFiles = Array.from(files).filter(f =>
+  const processFiles = useCallback(async (files: FileList | File[]) => {
+    const fileArray = Array.from(files)
+    const audioFiles = fileArray.filter(f =>
       /\.(mp3|flac|wav|ogg|m4a|aac)$/i.test(f.name)
     )
+    const lrcFiles = fileArray.filter(f => /\.lrc$/i.test(f.name))
 
-    const songs: Song[] = audioFiles.map(file => ({
-      id: `local_${Date.now()}_${Math.random()}`,
-      title: file.name.replace(/\.[^.]+$/, ''),
-      artist: 'Unknown Artist',
-      album: 'Local Library',
-      genre: 'Unknown',
-      duration: 0,
-      cover: 'https://picsum.photos/seed/local/400/400',
-      src: URL.createObjectURL(file),
-      isFavorite: false,
-      addedAt: Date.now(),
+    const songs: Song[] = await Promise.all(audioFiles.map(async file => {
+      const baseName = file.name.replace(/\.[^.]+$/, '')
+      const matchLrc = lrcFiles.find(f => f.name.replace(/\.[^.]+$/, '') === baseName)
+      let lrcText: string | undefined
+      if (matchLrc) {
+        lrcText = await matchLrc.text()
+      } else if (window.electronAPI && (file as any).path) {
+        const lrc = await window.electronAPI.readLrcFile((file as any).path)
+        if (lrc) lrcText = lrc
+      }
+
+      return {
+        id: `local_${Date.now()}_${Math.random()}`,
+        title: baseName,
+        artist: 'Unknown Artist',
+        album: 'Local Library',
+        genre: 'Unknown',
+        duration: 0,
+        cover: 'https://picsum.photos/seed/local/400/400',
+        src: URL.createObjectURL(file),
+        isFavorite: false,
+        addedAt: Date.now(),
+        lrc: lrcText
+      }
     }))
 
     if (songs.length > 0) {
@@ -46,17 +61,21 @@ export function ImportDrop() {
       const dirPath = await window.electronAPI.openFolderDialog()
       if (dirPath) {
         const filePaths = await window.electronAPI.scanDirectory(dirPath)
-        const songs: Song[] = filePaths.map(fp => ({
-          id: `local_${Date.now()}_${Math.random()}`,
-          title: fp.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Unknown',
-          artist: 'Unknown Artist',
-          album: 'Local Library',
-          genre: 'Unknown',
-          duration: 0,
-          cover: 'https://picsum.photos/seed/local2/400/400',
-          src: `localfile:///${fp.replace(/\\/g, '/')}`,
-          isFavorite: false,
-          addedAt: Date.now(),
+        const songs: Song[] = await Promise.all(filePaths.map(async fp => {
+          const lrc = await window.electronAPI.readLrcFile(fp)
+          return {
+            id: `local_${Date.now()}_${Math.random()}`,
+            title: fp.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, '') || 'Unknown',
+            artist: 'Unknown Artist',
+            album: 'Local Library',
+            genre: 'Unknown',
+            duration: 0,
+            cover: 'https://picsum.photos/seed/local2/400/400',
+            src: `localfile:///${fp.replace(/\\/g, '/')}`,
+            isFavorite: false,
+            addedAt: Date.now(),
+            lrc: lrc || undefined
+          }
         }))
         addSongs(songs)
       }

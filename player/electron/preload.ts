@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // External
   openExternal: (url: string) => ipcRenderer.send('open-external', url),
+  
+  // Widget Mode
+  setWidgetMode: (isWidget: boolean) => ipcRenderer.send('set-widget-mode', isWidget),
 })
 
 // Declare global type for TypeScript
@@ -38,6 +41,7 @@ declare global {
       readFileBase64: (filePath: string) => Promise<string | null>
       showNotification: (title: string, body: string) => void
       openExternal: (url: string) => void
+      setWidgetMode: (isWidget: boolean) => void
     }
   }
 }

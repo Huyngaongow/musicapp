@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Play, Pause, Heart, ListPlus, Music2 } from 'lucide-react'
+import { Play, Pause, Heart, ListPlus, Music2, Trash2, Plus } from 'lucide-react'
 import { type Song } from '../../data/mockSongs'
 import { usePlayerStore } from '../../stores/playerStore'
 import { useLibraryStore } from '../../stores/libraryStore'
@@ -9,6 +9,7 @@ import { formatTime } from '../../utils/formatTime'
 interface SongListProps {
   songs: Song[]
   showAlbum?: boolean
+  playlistId?: string
 }
 
 /* Animated equaliser bars rendered when a track is playing */
@@ -30,7 +31,7 @@ function EqBars({ active }: { active: boolean }) {
   )
 }
 
-export function SongList({ songs, showAlbum = true }: SongListProps) {
+export function SongList({ songs, showAlbum = true, playlistId }: SongListProps) {
   const {
     currentSong,
     isPlaying,
@@ -38,27 +39,47 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
     setQueue,
     setIsPlaying,
     addToQueue,
+    removeFromQueue,
   } = usePlayerStore()
-  const { toggleFavorite } = useLibraryStore()
+
+  const { removeSong, toggleFavorite, playlists, addToPlaylist, removeFromPlaylist } = useLibraryStore()
+  
   const [hoveredId, setHoveredId] = useState<string | null>(null)
-  const [addedId, setAddedId] = useState<string | null>(null)
+  const [addedState, setAddedState] = useState<Record<string, boolean>>({})
+  
+  // State for the "Add to Playlist" popover
+  const [playlistMenuSongId, setPlaylistMenuSongId] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   const playSong = (song: Song) => {
-    setQueue(songs)
-    if (currentSong?.id === song.id) {
-      setIsPlaying(!isPlaying)
-    } else {
+    if (currentSong?.id !== song.id) {
+      setQueue(songs)
       setCurrentSong(song)
-      setIsPlaying(true)
     }
+    setIsPlaying(true)
   }
 
   const handleAddToQueue = (e: React.MouseEvent, song: Song) => {
     e.stopPropagation()
     addToQueue(song)
-    setAddedId(song.id)
-    setTimeout(() => setAddedId(null), 1200)
+    setAddedState(prev => ({ ...prev, [song.id]: true }))
+    setTimeout(() => setAddedState(prev => ({ ...prev, [song.id]: false })), 1200)
+  }
+
+  const handleAddToPlaylist = (e: React.MouseEvent, pId: string, songId: string) => {
+    e.stopPropagation()
+    addToPlaylist(pId, songId)
+    setPlaylistMenuSongId(null)
+  }
+
+  const handleDelete = (e: React.MouseEvent, songId: string) => {
+    e.stopPropagation()
+    if (playlistId) {
+      removeFromPlaylist(playlistId, songId)
+    } else {
+      removeFromQueue(songId)
+      removeSong(songId)
+    }
   }
 
   if (songs.length === 0) {
@@ -70,45 +91,46 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
       >
         <div
           className="rounded-full p-5"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
+          style={{ background: 'var(--bg-card)', border: '1px solid var(--bar-border)' }}
         >
-          <Music2 className="w-8 h-8" style={{ color: 'rgba(255,255,255,0.18)' }} />
+          <Music2 className="w-8 h-8" style={{ color: 'var(--icon-color)' }} />
         </div>
-        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.22)' }}>No songs found</p>
+        <p className="text-sm" style={{ color: 'var(--text-sub)' }}>No songs found</p>
       </motion.div>
     )
   }
 
   return (
-    <div ref={listRef} className="space-y-px" role="list" aria-label="Song list">
-      {songs.map((song, index) => {
-        const isActive = currentSong?.id === song.id
-        const isHovered = hoveredId === song.id
-        const wasAdded = addedId === song.id
+    <div ref={listRef} className="space-y-px song-list-panel" role="list" aria-label="Song list" style={{ position: 'relative', zIndex: 1 }}>
+      <AnimatePresence initial={false}>
+        {songs.map((song, index) => {
+          const isActive = currentSong?.id === song.id
+          const isHovered = hoveredId === song.id || playlistMenuSongId === song.id
+          const wasAdded = addedState[song.id]
 
-        return (
-          <motion.div
-            key={song.id}
-            role="listitem"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ delay: Math.min(index * 0.025, 0.25), duration: 0.22, ease: 'easeOut' }}
-            onHoverStart={() => setHoveredId(song.id)}
-            onHoverEnd={() => setHoveredId(null)}
-            onClick={() => playSong(song)}
-            className={`song-row ${isActive ? 'active' : ''}`}
-            aria-current={isActive ? 'true' : undefined}
-            style={{ cursor: 'pointer', position: 'relative', overflow: 'hidden' }}
-          >
+          return (
+            <motion.div
+              key={song.id}
+              role="listitem"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0, height: 'auto', marginBottom: 1 }}
+              exit={{ opacity: 0, x: -20, height: 0, marginBottom: 0 }}
+              transition={{ delay: Math.min(index * 0.025, 0.25), duration: 0.22, ease: 'easeOut' }}
+              onHoverStart={() => setHoveredId(song.id)}
+              onHoverEnd={() => setHoveredId(null)}
+              onClick={() => playSong(song)}
+              className={`song-row song-item-row ${isActive ? 'active' : ''}`}
+              aria-current={isActive ? 'true' : undefined}
+              style={{ cursor: 'pointer', position: 'relative' }}
+            >
             {/* Active track background shimmer */}
             {isActive && (
               <motion.div
                 layoutId="song-active-bg"
                 className="absolute inset-0 pointer-events-none"
                 style={{
-                  background: 'linear-gradient(90deg, rgba(0,212,255,0.07) 0%, rgba(0,212,255,0.03) 60%, transparent 100%)',
-                  borderLeft: '2px solid rgba(0,212,255,0.5)',
+                  background: 'linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 60%, transparent 100%)',
+                  borderRadius: 8
                 }}
               />
             )}
@@ -150,8 +172,8 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
                   >
                     <Play
                       className="w-3.5 h-3.5"
-                      style={{ color: 'rgba(255,255,255,0.75)' }}
-                      fill="rgba(255,255,255,0.75)"
+                      style={{ color: 'var(--text-main)' }}
+                      fill="var(--text-main)"
                     />
                   </motion.div>
                 ) : (
@@ -161,7 +183,7 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     className="text-xs tabular-nums select-none"
-                    style={{ color: 'rgba(255,255,255,0.22)' }}
+                    style={{ color: 'var(--text-sub)' }}
                   >
                     {index + 1}
                   </motion.span>
@@ -170,11 +192,14 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
             </div>
 
             {/* ── Album art ── */}
-            <div className="relative flex-shrink-0">
+            <div className="relative flex-shrink-0 bg-white/5 rounded-lg overflow-hidden">
               <img
                 src={song.cover}
                 alt={`${song.title} cover`}
-                className="rounded-lg object-cover"
+                className="rounded-lg object-cover w-full h-full"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMSkiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSIxMCIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjQiLz48bGluZSB4MT0iMiIgeTE9IjEyIiB4Mj0iMjIiIHkyPSIxMiIvPjxlbGxpcHNlIGN4PSIxMiIgY3k9IjEyIiByeD0iNCIgcnk9IjEwIi8+PC9zdmc+'
+                }}
                 style={{
                   width: 42,
                   height: 42,
@@ -197,22 +222,23 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
             {/* ── Title + Artist ── */}
             <div className="flex-1 min-w-0">
               <p
-                className="text-sm font-medium truncate leading-tight"
+                className="text-sm font-medium truncate leading-tight unactive-song-item"
                 style={{
-                  color: isActive ? '#00d4ff' : 'rgba(255,255,255,0.88)',
+                  color: isActive ? 'var(--icon-active)' : 'var(--text-main)',
                   letterSpacing: '-0.01em',
                   transition: 'color 0.2s ease',
+                  fontWeight: isActive ? 600 : 500,
                 }}
               >
                 {song.title}
               </p>
               <p
-                className="text-xs truncate mt-0.5"
-                style={{ color: 'rgba(255,255,255,0.36)', lineHeight: 1.4 }}
+                className="text-xs truncate mt-0.5 unactive-song-item"
+                style={{ color: 'var(--text-sub)', lineHeight: 1.4 }}
               >
                 {song.artist}
                 {showAlbum && song.album && (
-                  <span style={{ color: 'rgba(255,255,255,0.18)' }}> · {song.album}</span>
+                  <span style={{ color: 'var(--text-muted)' }}> · {song.album}</span>
                 )}
               </p>
             </div>
@@ -233,7 +259,7 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
             </AnimatePresence>
 
             {/* ── Actions ── */}
-            <div className="flex items-center gap-0.5 flex-shrink-0">
+            <div className="flex items-center gap-2 flex-shrink-0 pr-2">
               <AnimatePresence>
                 {(isHovered || song.isFavorite) && (
                   <motion.button
@@ -247,7 +273,7 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
                     onClick={(e) => { e.stopPropagation(); toggleFavorite(song.id) }}
                     className="p-1.5 rounded-lg"
                     title={song.isFavorite ? 'Remove from favourites' : 'Add to favourites'}
-                    style={{ color: song.isFavorite ? '#f87171' : 'rgba(255,255,255,0.32)' }}
+                    style={{ color: song.isFavorite ? '#f87171' : 'var(--icon-color)' }}
                   >
                     <Heart
                       className="w-3.5 h-3.5"
@@ -271,7 +297,7 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
                     className="p-1.5 rounded-lg"
                     title="Add to queue"
                     style={{
-                      color: wasAdded ? '#34d399' : 'rgba(255,255,255,0.32)',
+                      color: wasAdded ? '#34d399' : 'var(--icon-color)',
                       transition: 'color 0.2s ease',
                     }}
                   >
@@ -280,9 +306,100 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
                 )}
               </AnimatePresence>
 
+              {/* Add to Playlist Popover Button */}
+              <AnimatePresence>
+                {isHovered && !playlistId && (
+                  <div className="relative">
+                    <motion.button
+                      key="add-playlist"
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.7 }}
+                      whileHover={{ scale: 1.22 }}
+                      whileTap={{ scale: 0.82 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setPlaylistMenuSongId(playlistMenuSongId === song.id ? null : song.id)
+                      }}
+                      className="p-1.5 rounded-lg flex items-center justify-center"
+                      title="Add to playlist"
+                      style={{ color: playlistMenuSongId === song.id ? '#00d4ff' : 'var(--icon-color)', transition: 'color 0.2s ease' }}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </motion.button>
+
+                    {/* Popover Menu */}
+                    <AnimatePresence>
+                      {playlistMenuSongId === song.id && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                          className="absolute right-0 top-full mt-2 w-48 rounded-xl overflow-hidden shadow-xl z-50"
+                          style={{
+                            background: 'var(--search-bg)',
+                            backdropFilter: 'blur(16px)',
+                            border: '1px solid var(--bar-border)'
+                          }}
+                        >
+                          <div className="p-2 border-b uppercase tracking-wider" style={{ borderColor: 'var(--bar-border)', fontSize: '11px', color: 'var(--text-sub)', fontWeight: 500 }}>Add to...</div>
+                          <div className="max-h-48 overflow-y-auto flex flex-col py-1">
+                            {playlists.length === 0 ? (
+                              <div className="p-3 text-xs text-center" style={{ color: 'var(--text-muted)' }}>No playlists</div>
+                            ) : (
+                              playlists.map(p => (
+                                <button
+                                  key={p.id}
+                                  onClick={(e) => handleAddToPlaylist(e, p.id, song.id)}
+                                  className="w-full text-left px-3 py-2 text-sm transition-colors truncate"
+                                  style={{ color: 'var(--text-main)' }}
+                                  onMouseEnter={(e) => {
+                                    e.currentTarget.style.backgroundColor = 'var(--bar-border)'
+                                  }}
+                                  onMouseLeave={(e) => {
+                                    e.currentTarget.style.backgroundColor = 'transparent'
+                                  }}
+                                >
+                                  {p.name}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence>
+                {isHovered && (
+                  <motion.button
+                    key="delete"
+                    initial={{ opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.7 }}
+                    whileHover={{ scale: 1.22 }}
+                    whileTap={{ scale: 0.82 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                    onClick={(e) => handleDelete(e, song.id)}
+                    className="p-1.5 rounded-lg"
+                    title="Remove song"
+                    style={{
+                      color: 'var(--icon-color)',
+                      transition: 'color 0.2s ease',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                    onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--icon-color)')}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
               <span
-                className="text-xs tabular-nums w-10 text-right select-none"
-                style={{ color: 'rgba(255,255,255,0.26)' }}
+                className="text-xs tabular-nums w-12 text-right select-none song-duration-time"
               >
                 {formatTime(song.duration)}
               </span>
@@ -290,6 +407,7 @@ export function SongList({ songs, showAlbum = true }: SongListProps) {
           </motion.div>
         )
       })}
-    </div>
-  )
+    </AnimatePresence>
+  </div>
+)
 }
